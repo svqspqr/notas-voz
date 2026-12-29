@@ -1,0 +1,2156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>GTD · Notas por voz (SQLite)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --surface: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #dbeafe;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --warn: #b45309;
+      --warn-soft: #fef3c7;
+      --purple: #6d28d9;
+      --purple-soft: #ede9fe;
+      --chip-bg: #e2e8f0;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --surface: #0f172a;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-hover: #2563eb;
+        --primary-soft: rgba(59, 130, 246, 0.18);
+        --danger: #ef4444;
+        --danger-soft: rgba(239, 68, 68, 0.18);
+        --ok: #4ade80;
+        --ok-soft: rgba(74, 222, 128, 0.16);
+        --warn: #fbbf24;
+        --warn-soft: rgba(251, 191, 36, 0.16);
+        --purple: #c4b5fd;
+        --purple-soft: rgba(167, 139, 250, 0.18);
+        --chip-bg: #334155;
+        --shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0.9rem;
+      padding-bottom: max(4.5rem, env(safe-area-inset-bottom));
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 0.5rem; }
+    h1 { font-size: 1.3rem; margin: 0; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.8rem; color: var(--muted); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.error { background: var(--danger-soft); color: var(--danger); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.primary { background: var(--primary-soft); color: var(--primary); }
+    .badge.purple { background: var(--purple-soft); color: var(--purple); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      box-shadow: var(--shadow);
+    }
+
+    .aviso {
+      font-size: 0.84rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: 10px;
+      border: 1px solid var(--warn);
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    /* 16px evita zoom automático en iOS Safari */
+    input[type="text"],
+    input[type="search"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      font-size: 16px;
+      font-family: inherit;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    .fila { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    .fila-grow > * { flex: 1 1 140px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+    @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    button, .btn-label {
+      min-height: 42px;
+      padding: 0.55rem 0.9rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      background: var(--primary);
+      color: #fff;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:active, .btn-label:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secundario { background: var(--chip-bg); color: var(--text); }
+    .btn-soft { background: var(--primary-soft); color: var(--primary); }
+    .btn-ok { background: var(--ok-soft); color: var(--ok); }
+    .btn-peligro { background: var(--danger-soft); color: var(--danger); }
+    .btn-sm { min-height: 36px; padding: 0.35rem 0.7rem; font-size: 0.83rem; }
+
+    .btn-dictar { flex: 1 1 160px; }
+    .btn-dictar.grabando { background: var(--danger); animation: pulso 1.4s ease-in-out infinite; }
+    @keyframes pulso {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(220, 38, 38, 0); }
+    }
+
+    details.opciones {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.55rem 0.7rem;
+      background: var(--surface);
+    }
+    details.opciones > summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.opciones > summary::-webkit-details-marker { display: none; }
+    details.opciones > summary::after { content: "▾"; font-size: 0.9rem; }
+    details.opciones[open] > summary::after { content: "▴"; }
+    .opciones-cuerpo { margin-top: 0.7rem; display: flex; flex-direction: column; gap: 0.65rem; }
+
+    .check-inline {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.84rem;
+      color: var(--text);
+      font-weight: 500;
+      margin: 0;
+      cursor: pointer;
+    }
+    .check-inline input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+    .estado { margin: 0; font-size: 0.83rem; color: var(--muted); }
+
+    /* Pestañas GTD */
+    .tabs-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -0.2rem; padding: 0.1rem 0.2rem; }
+    .tabs-wrap::-webkit-scrollbar { display: none; }
+    .tabs { display: flex; gap: 0.4rem; width: max-content; min-width: 100%; }
+    .tab-btn {
+      min-height: 40px;
+      padding: 0.45rem 0.8rem;
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+    .tab-btn.activa { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tab-count {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 0.08rem 0.42rem;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--text);
+    }
+    .tab-btn.activa .tab-count { background: rgba(255, 255, 255, 0.25); color: #fff; }
+    .tab-count.alerta { background: var(--warn); color: #fff; }
+
+    .cabecera-seccion { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .cabecera-seccion h2 { font-size: 1.05rem; margin: 0; }
+
+    .chips-scroll { display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 0.15rem; }
+    .chips-scroll::-webkit-scrollbar { display: none; }
+    .chip-filtro {
+      min-height: 32px;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .chip-filtro.activo { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+
+    .banner-filtro {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 0.5rem 0.75rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .lista-items { display: flex; flex-direction: column; gap: 0.65rem; }
+    .item-card, .proyecto-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.8rem;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .item-card.vencida { border-left: 4px solid var(--danger); }
+    .item-card.hoy, .proyecto-card.sin-accion { border-left: 4px solid var(--warn); }
+    .item-card.hecha { opacity: 0.75; }
+    .item-card.hecha .item-titulo { text-decoration: line-through; }
+
+    .item-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+    .item-titulo { font-weight: 700; font-size: 0.98rem; word-break: break-word; }
+    .item-texto { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 0.9rem; color: var(--text); }
+    .proyecto-resultado { margin: 0; font-size: 0.86rem; color: var(--muted); }
+    .item-meta { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+    .item-fecha-creacion { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+    .item-acciones { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.15rem; }
+    .vacio { text-align: center; color: var(--muted); font-size: 0.9rem; padding: 1.2rem 0.5rem; margin: 0; }
+
+    /* Revisión semanal */
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+    .metric-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 0.15rem;
+      min-height: 76px;
+    }
+    .metric-num { font-size: 1.45rem; font-weight: 800; line-height: 1.1; }
+    .metric-num.warn { color: var(--warn); }
+    .metric-num.danger { color: var(--danger); }
+    .metric-num.ok { color: var(--ok); }
+    .metric-label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+
+    .checklist { display: flex; flex-direction: column; gap: 0.45rem; }
+    .check-group-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; margin: 0.4rem 0 0.1rem; }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.55rem;
+      padding: 0.55rem 0.7rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .check-item input { width: 19px; height: 19px; margin-top: 0.1rem; flex-shrink: 0; accent-color: var(--ok); }
+    .check-item.marcado span { text-decoration: line-through; color: var(--muted); }
+
+    /* Modales */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    @media (min-width: 600px) { .modal-backdrop { align-items: center; padding: 1rem; } }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 580px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--card);
+      color: var(--text);
+      border-radius: 18px 18px 0 0;
+      padding: 1rem;
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+    }
+    @media (min-width: 600px) { .modal-panel { border-radius: 16px; } }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .modal-header h3 { margin: 0; font-size: 1.08rem; }
+    .btn-cerrar { min-height: 36px; width: 36px; padding: 0; border-radius: 999px; background: var(--chip-bg); color: var(--text); font-size: 1.1rem; }
+
+    .selector-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; }
+    @media (max-width: 400px) { .selector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .pill-opcion {
+      min-height: 38px;
+      padding: 0.35rem 0.5rem;
+      font-size: 0.82rem;
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .pill-opcion.activo { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chips-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+    .modal-footer { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: flex-end; padding-top: 0.4rem; border-top: 1px solid var(--border); }
+    .modal-footer .izq { margin-right: auto; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 0.6rem 1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      z-index: 100;
+      max-width: calc(100vw - 2rem);
+      text-align: center;
+    }
+    @media (prefers-color-scheme: dark) { .toast { background: #f1f5f9; color: #0f172a; } }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <h1>GTD Voz</h1>
+        <span class="subtitle">SQLite local</span>
+      </div>
+      <span id="estado-db" class="badge">Cargando SQLite...</span>
+    </header>
+
+    <div id="aviso-protocolo" class="aviso oculto">
+      Esta página se abrió como archivo local (<code>file://</code> o <code>content://</code>). En la mayoría de navegadores móviles, el micrófono requiere abrirla mediante <strong>HTTPS</strong> o <code>localhost</code>.
+    </div>
+
+    <!-- CAPTURA RÁPIDA GTD -->
+    <section class="card" aria-label="Captura rápida GTD">
+      <div class="cabecera-seccion">
+        <h2>Captura rápida</h2>
+        <span id="destino-badge" class="badge primary">Destino: Bandeja</span>
+      </div>
+
+      <div class="fila">
+        <select id="idioma" aria-label="Idioma del dictado" style="flex: 1 1 150px;">
+          <option value="es-ES">Español (España)</option>
+          <option value="es-MX">Español (México)</option>
+          <option value="es-AR">Español (Argentina)</option>
+          <option value="en-US">English (US)</option>
+        </select>
+        <button id="btn-dictar" class="btn-dictar" type="button">Dictar por voz</button>
+      </div>
+
+      <div>
+        <textarea id="captura-texto" placeholder="Descarga de mente: dicta o escribe una idea, tarea o nota..."></textarea>
+      </div>
+
+      <details id="detalles-captura" class="opciones">
+        <summary>Clasificar ahora (opcional) y ajustes de voz</summary>
+        <div class="opciones-cuerpo">
+          <div>
+            <label for="captura-titulo">Título / Próxima acción física (opcional)</label>
+            <input id="captura-titulo" type="text" placeholder="Ej. Llamar a Marta para confirmar fecha">
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="captura-estado">Lista GTD</label>
+              <select id="captura-estado">
+                <option value="inbox">Bandeja (procesar luego)</option>
+                <option value="next">Próximas acciones</option>
+                <option value="waiting">En espera</option>
+                <option value="someday">Algún día / Tal vez</option>
+                <option value="reference">Referencia / Nota</option>
+              </select>
+            </div>
+            <div>
+              <label for="captura-contexto">Contexto</label>
+              <input id="captura-contexto" type="text" list="datalist-contextos" placeholder="Ej. @móvil, @recados">
+            </div>
+          </div>
+
+          <div id="captura-delegado-wrap" class="oculto">
+            <label for="captura-delegado">Esperando a (persona o entidad)</label>
+            <input id="captura-delegado" type="text" placeholder="Ej. Proveedor, Ana...">
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="captura-proyecto">Proyecto</label>
+              <select id="captura-proyecto">
+                <option value="">Sin proyecto</option>
+              </select>
+            </div>
+            <div>
+              <label for="captura-fecha">Fecha objetivo / seguimiento</label>
+              <input id="captura-fecha" type="date">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label for="captura-duracion">Tiempo estimado</label>
+              <select id="captura-duracion">
+                <option value="">Sin definir</option>
+                <option value="5">≤ 5 min</option>
+                <option value="15">≤ 15 min</option>
+                <option value="30">≤ 30 min</option>
+                <option value="60">≤ 60 min</option>
+                <option value="120">+1 hora</option>
+              </select>
+            </div>
+            <div>
+              <label for="captura-energia">Energía</label>
+              <select id="captura-energia">
+                <option value="">Sin definir</option>
+                <option value="baja">Baja</option>
+                <option value="media">Media</option>
+                <option value="alta">Alta</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="check-inline">
+            <input id="chk-por-frases" type="checkbox">
+            <span>Dictado por frases (evita repeticiones en Android Chrome)</span>
+          </label>
+        </div>
+      </details>
+
+      <div class="fila fila-grow">
+        <button id="btn-capturar" type="button" disabled>Capturar en Bandeja</button>
+        <button id="btn-limpiar" class="btn-secundario" type="button" style="flex: 0 1 auto;">Limpiar</button>
+      </div>
+
+      <p id="estado-voz" class="estado">Listo.</p>
+    </section>
+
+    <!-- NAVEGACIÓN GTD -->
+    <nav class="tabs-wrap" aria-label="Listas GTD">
+      <div class="tabs" id="tabs-gtd"></div>
+    </nav>
+
+    <!-- VISTA PRINCIPAL -->
+    <section id="vista-lista" class="card">
+      <div class="cabecera-seccion">
+        <h2 id="titulo-vista">Bandeja</h2>
+        <button id="btn-procesar-bandeja" class="btn-sm btn-soft oculto" type="button">Procesar Bandeja</button>
+      </div>
+
+      <div id="banner-proyecto-activo" class="banner-filtro oculto">
+        <span id="banner-proyecto-texto"></span>
+        <button id="btn-quitar-proyecto" class="btn-sm btn-secundario" type="button">Quitar</button>
+      </div>
+
+      <div class="fila">
+        <input id="buscador" type="search" placeholder="Buscar notas y acciones..." style="flex: 1 1 200px;">
+        <button id="btn-scope-busqueda" class="btn-sm btn-secundario" type="button" title="Cambiar alcance de búsqueda">Solo aquí</button>
+      </div>
+
+      <div id="filtros-gtd" class="oculto" style="display:flex; flex-direction:column; gap:0.55rem;">
+        <div id="chips-contextos" class="chips-scroll" aria-label="Filtrar por contexto"></div>
+        <div class="fila fila-grow">
+          <select id="filtro-proyecto" aria-label="Filtrar por proyecto">
+            <option value="">Todos los proyectos</option>
+          </select>
+          <select id="filtro-tiempo" aria-label="Filtrar por tiempo disponible">
+            <option value="">Cualquier tiempo</option>
+            <option value="5">≤ 5 min</option>
+            <option value="15">≤ 15 min</option>
+            <option value="30">≤ 30 min</option>
+            <option value="60">≤ 60 min</option>
+          </select>
+          <select id="filtro-energia" aria-label="Filtrar por energía">
+            <option value="">Cualquier energía</option>
+            <option value="baja">Energía baja</option>
+            <option value="media">Energía media</option>
+            <option value="alta">Energía alta</option>
+          </select>
+        </div>
+        <div class="fila">
+          <button id="btn-limpiar-filtros" class="btn-sm btn-secundario oculto" type="button">Limpiar filtros</button>
+        </div>
+      </div>
+
+      <div id="lista-notas" class="lista-items">
+        <p class="vacio">Iniciando base de datos...</p>
+      </div>
+    </section>
+
+    <!-- VISTA PROYECTOS -->
+    <section id="vista-proyectos" class="card oculto">
+      <div class="cabecera-seccion">
+        <h2>Proyectos</h2>
+        <label class="check-inline">
+          <input id="chk-ver-inactivos" type="checkbox">
+          <span>Ver completados / algún día</span>
+        </label>
+      </div>
+
+      <form id="form-nuevo-proyecto" style="display:flex; flex-direction:column; gap:0.5rem;">
+        <div class="grid-2">
+          <div>
+            <label for="nuevo-proy-nombre">Nuevo proyecto</label>
+            <input id="nuevo-proy-nombre" type="text" placeholder="Ej. Organizar vacaciones" required>
+          </div>
+          <div>
+            <label for="nuevo-proy-estado">Estado inicial</label>
+            <select id="nuevo-proy-estado">
+              <option value="activo">Activo</option>
+              <option value="someday">Algún día</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="nuevo-proy-resultado">Resultado deseado (opcional)</label>
+          <input id="nuevo-proy-resultado" type="text" placeholder="Ej. Vuelos y alojamiento reservados dentro del presupuesto">
+        </div>
+        <div class="fila">
+          <button id="btn-crear-proyecto" type="submit" disabled>Crear proyecto</button>
+        </div>
+      </form>
+
+      <div id="lista-proyectos" class="lista-items"></div>
+    </section>
+
+    <!-- VISTA REVISIÓN SEMANAL -->
+    <section id="vista-revision" class="card oculto">
+      <div class="cabecera-seccion">
+        <h2>Revisión semanal GTD</h2>
+        <span id="ultima-revision-badge" class="badge">Sin revisiones previas</span>
+      </div>
+
+      <div id="metrics-revision" class="metrics-grid"></div>
+
+      <div>
+        <div class="cabecera-seccion" style="margin-bottom:0.4rem;">
+          <h3 style="margin:0; font-size:0.95rem;">Lista de control</h3>
+          <span id="progreso-checklist" class="badge primary">0 / 8</span>
+        </div>
+        <div id="checklist-revision" class="checklist"></div>
+      </div>
+
+      <div class="fila">
+        <button id="btn-completar-revision" type="button" disabled>Completar revisión semanal</button>
+        <button id="btn-reiniciar-checklist" class="btn-secundario" type="button">Reiniciar checks</button>
+      </div>
+    </section>
+
+    <!-- COPIA DE SEGURIDAD SQLITE -->
+    <section class="card" aria-label="Base de datos SQLite">
+      <div class="cabecera-seccion">
+        <span style="font-size:0.9rem; font-weight:700;">Base de datos local</span>
+        <span id="resumen-db" class="badge">0 registros</span>
+      </div>
+      <div class="fila">
+        <button id="btn-exportar" class="btn-sm btn-secundario" type="button" disabled>Exportar .sqlite</button>
+        <label class="btn-label btn-sm btn-secundario" for="input-importar">Importar .sqlite</label>
+        <input id="input-importar" type="file" accept=".sqlite,.db,.sqlite3,application/x-sqlite3,application/octet-stream" class="oculto">
+        <button id="btn-exportar-md" class="btn-sm btn-secundario" type="button" disabled>Exportar .md</button>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="datalist-contextos"></datalist>
+
+  <!-- MODAL: CLARIFICAR / EDITAR NOTA GTD -->
+  <div id="modal-gtd" class="modal-backdrop oculto" role="dialog" aria-modal="true" aria-labelledby="modal-gtd-titulo">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-gtd-titulo">Clarificar elemento</h3>
+          <span id="modal-gtd-sub" class="badge primary oculto"></span>
+        </div>
+        <button id="modal-gtd-cerrar" class="btn-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+
+      <div>
+        <label for="ed-titulo">Título / Próxima acción física</label>
+        <input id="ed-titulo" type="text" placeholder="Empieza con un verbo: Llamar, Escribir, Comprar...">
+      </div>
+
+      <div>
+        <label for="ed-contenido">Notas / Detalles</label>
+        <textarea id="ed-contenido" rows="3" style="min-height:80px;"></textarea>
+      </div>
+
+      <div>
+        <label>¿Dónde va en GTD?</label>
+        <div id="ed-estado-grid" class="selector-grid"></div>
+      </div>
+
+      <div id="ed-delegado-wrap" class="oculto">
+        <label for="ed-delegado">Esperando a (persona o entidad)</label>
+        <input id="ed-delegado" type="text" placeholder="Ej. Carlos, soporte técnico...">
+      </div>
+
+      <div>
+        <label for="ed-contexto">Contexto</label>
+        <input id="ed-contexto" type="text" list="datalist-contextos" placeholder="Ej. @móvil">
+        <div id="ed-contexto-chips" class="chips-wrap" style="margin-top:0.35rem;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="ed-proyecto">Proyecto</label>
+          <select id="ed-proyecto"></select>
+        </div>
+        <div>
+          <label for="ed-nuevo-proy">O crear proyecto rápido</label>
+          <input id="ed-nuevo-proy" type="text" placeholder="Nombre del nuevo proyecto">
+        </div>
+      </div>
+
+      <div>
+        <label for="ed-fecha">Fecha límite / seguimiento</label>
+        <input id="ed-fecha" type="date">
+        <div class="chips-wrap" style="margin-top:0.35rem;">
+          <button type="button" class="chip-filtro" data-fecha-rapida="0">Hoy</button>
+          <button type="button" class="chip-filtro" data-fecha-rapida="1">Mañana</button>
+          <button type="button" class="chip-filtro" data-fecha-rapida="7">+7 días</button>
+          <button type="button" class="chip-filtro" data-fecha-rapida="clear">Quitar</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label for="ed-duracion">Tiempo estimado</label>
+          <select id="ed-duracion">
+            <option value="">Sin definir</option>
+            <option value="5">≤ 5 min</option>
+            <option value="15">≤ 15 min</option>
+            <option value="30">≤ 30 min</option>
+            <option value="60">≤ 60 min</option>
+            <option value="120">+1 hora</option>
+          </select>
+        </div>
+        <div>
+          <label for="ed-energia">Energía</label>
+          <select id="ed-energia">
+            <option value="">Sin definir</option>
+            <option value="baja">Baja</option>
+            <option value="media">Media</option>
+            <option value="alta">Alta</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="ed-btn-borrar" class="btn-sm btn-peligro izq" type="button">Borrar</button>
+        <button id="ed-btn-cancelar" class="btn-sm btn-secundario" type="button">Cancelar</button>
+        <button id="ed-btn-guardar" class="btn-sm" type="button">Guardar</button>
+        <button id="ed-btn-siguiente" class="btn-sm btn-ok oculto" type="button">Guardar y siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR PROYECTO -->
+  <div id="modal-proyecto" class="modal-backdrop oculto" role="dialog" aria-modal="true" aria-labelledby="modal-proy-titulo">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="modal-proy-titulo">Editar proyecto</h3>
+        <button id="modal-proy-cerrar" class="btn-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div>
+        <label for="proy-ed-nombre">Nombre del proyecto</label>
+        <input id="proy-ed-nombre" type="text">
+      </div>
+      <div>
+        <label for="proy-ed-resultado">Resultado deseado</label>
+        <textarea id="proy-ed-resultado" rows="2" style="min-height:68px;"></textarea>
+      </div>
+      <div>
+        <label for="proy-ed-estado">Estado</label>
+        <select id="proy-ed-estado">
+          <option value="activo">Activo</option>
+          <option value="someday">Algún día</option>
+          <option value="completado">Completado</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button id="proy-ed-borrar" class="btn-sm btn-peligro izq" type="button">Eliminar proyecto</button>
+        <button id="proy-ed-cancelar" class="btn-sm btn-secundario" type="button">Cancelar</button>
+        <button id="proy-ed-guardar" class="btn-sm" type="button">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast oculto" role="status" aria-live="polite"></div>
+
+  <!-- Ajusta la versión si necesitas otra release de sql.js o aloja sql-wasm.js y sql-wasm.wasm junto al HTML -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+  <script>
+    const SQL_JS_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3';
+    const IDB_NAME = 'notas_voz_sqlite_idb';
+    const IDB_STORE = 'archivos';
+    const IDB_KEY = 'base_datos_principal';
+
+    const CONTEXTOS_BASE = ['@móvil', '@ordenador', '@casa', '@trabajo', '@recados', '@llamadas'];
+
+    const ESTADOS_GTD = {
+      inbox:     { label: 'Bandeja',    corto: 'Bandeja',    badge: 'primary' },
+      next:      { label: 'Próximas',   corto: 'Próximas',   badge: 'ok' },
+      waiting:   { label: 'En espera',  corto: 'Espera',     badge: 'warn' },
+      someday:   { label: 'Algún día',  corto: 'Algún día',  badge: 'purple' },
+      reference: { label: 'Referencia', corto: 'Referencia', badge: '' },
+      done:      { label: 'Hecho',      corto: 'Hecho',      badge: '' }
+    };
+
+    const VISTAS = [
+      { id: 'inbox',     label: 'Bandeja' },
+      { id: 'next',      label: 'Próximas' },
+      { id: 'projects',  label: 'Proyectos' },
+      { id: 'waiting',   label: 'En espera' },
+      { id: 'someday',   label: 'Algún día' },
+      { id: 'reference', label: 'Referencia' },
+      { id: 'done',      label: 'Hecho' },
+      { id: 'review',    label: 'Revisión' }
+    ];
+
+    const CHECKLIST_REVISION = [
+      { id: 'chk1', grupo: 'Vaciar y clarificar', texto: 'Recopilar notas sueltas, mensajes y pendientes en la Bandeja.' },
+      { id: 'chk2', grupo: 'Vaciar y clarificar', texto: 'Procesar la Bandeja hasta dejarla vacía (clarificar cada elemento).' },
+      { id: 'chk3', grupo: 'Actualizar listas',   texto: 'Revisar Próximas acciones y marcar o archivar las completadas.' },
+      { id: 'chk4', grupo: 'Actualizar listas',   texto: 'Revisar En espera y hacer seguimiento si llevan más de 7 días.' },
+      { id: 'chk5', grupo: 'Actualizar listas',   texto: 'Revisar fechas próximas y vencidas de esta semana.' },
+      { id: 'chk6', grupo: 'Actualizar listas',   texto: 'Confirmar que cada Proyecto activo tenga al menos una próxima acción.' },
+      { id: 'chk7', grupo: 'Revisar horizonte',   texto: 'Explorar Algún día / Tal vez y activar lo que toque ahora.' },
+      { id: 'chk8', grupo: 'Revisar horizonte',   texto: 'Exportar copia .sqlite de respaldo si añadiste notas importantes.' }
+    ];
+
+    const BASE_SCHEMA_SQL = `
+      CREATE TABLE IF NOT EXISTS notas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL DEFAULT '',
+        contenido TEXT NOT NULL,
+        idioma TEXT NOT NULL DEFAULT 'es-ES',
+        creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS proyectos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        resultado TEXT NOT NULL DEFAULT '',
+        estado TEXT NOT NULL DEFAULT 'activo',
+        creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS meta (
+        clave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL
+      );
+    `;
+
+    const COLUMNAS_MIGRACION = [
+      ['estado', "TEXT NOT NULL DEFAULT 'inbox'"],
+      ['contexto', "TEXT NOT NULL DEFAULT ''"],
+      ['proyecto_id', 'INTEGER'],
+      ['delegado_a', "TEXT NOT NULL DEFAULT ''"],
+      ['fecha_vencimiento', "TEXT NOT NULL DEFAULT ''"],
+      ['energia', "TEXT NOT NULL DEFAULT ''"],
+      ['duracion_min', 'INTEGER'],
+      ['completado_en', "TEXT NOT NULL DEFAULT ''"],
+      ['actualizado_en', "TEXT NOT NULL DEFAULT ''"]
+    ];
+
+    let SQL = null;
+    let db = null;
+    let vistaActual = 'inbox';
+    let buscarEnTodo = false;
+    let filtroContexto = '';
+    let filtroProyecto = '';
+    let filtroTiempo = '';
+    let filtroEnergia = '';
+    let filtroSoloVencidas = false;
+    let modoProcesarBandeja = false;
+    let notaModalId = null;
+    let edEstadoSeleccionado = 'inbox';
+    let proyectoModalId = null;
+    let toastTimer = null;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let dictando = false;
+    let escuchandoActivo = false;
+    let textoBase = '';
+
+    const estadoDb = document.getElementById('estado-db');
+    const avisoProtocolo = document.getElementById('aviso-protocolo');
+    const destinoBadge = document.getElementById('destino-badge');
+    const idiomaSelect = document.getElementById('idioma');
+    const btnDictar = document.getElementById('btn-dictar');
+    const capturaTexto = document.getElementById('captura-texto');
+    const detallesCaptura = document.getElementById('detalles-captura');
+    const capturaTitulo = document.getElementById('captura-titulo');
+    const capturaEstado = document.getElementById('captura-estado');
+    const capturaContexto = document.getElementById('captura-contexto');
+    const capturaDelegadoWrap = document.getElementById('captura-delegado-wrap');
+    const capturaDelegado = document.getElementById('captura-delegado');
+    const capturaProyecto = document.getElementById('captura-proyecto');
+    const capturaFecha = document.getElementById('captura-fecha');
+    const capturaDuracion = document.getElementById('captura-duracion');
+    const capturaEnergia = document.getElementById('captura-energia');
+    const chkPorFrases = document.getElementById('chk-por-frases');
+    const btnCapturar = document.getElementById('btn-capturar');
+    const btnLimpiar = document.getElementById('btn-limpiar');
+    const estadoVoz = document.getElementById('estado-voz');
+
+    const tabsGtd = document.getElementById('tabs-gtd');
+    const vistaLista = document.getElementById('vista-lista');
+    const vistaProyectos = document.getElementById('vista-proyectos');
+    const vistaRevision = document.getElementById('vista-revision');
+
+    const tituloVista = document.getElementById('titulo-vista');
+    const btnProcesarBandeja = document.getElementById('btn-procesar-bandeja');
+    const bannerProyectoActivo = document.getElementById('banner-proyecto-activo');
+    const bannerProyectoTexto = document.getElementById('banner-proyecto-texto');
+    const btnQuitarProyecto = document.getElementById('btn-quitar-proyecto');
+    const buscador = document.getElementById('buscador');
+    const btnScopeBusqueda = document.getElementById('btn-scope-busqueda');
+    const filtrosGtd = document.getElementById('filtros-gtd');
+    const chipsContextos = document.getElementById('chips-contextos');
+    const filtroProyectoSel = document.getElementById('filtro-proyecto');
+    const filtroTiempoSel = document.getElementById('filtro-tiempo');
+    const filtroEnergiaSel = document.getElementById('filtro-energia');
+    const btnLimpiarFiltros = document.getElementById('btn-limpiar-filtros');
+    const listaNotas = document.getElementById('lista-notas');
+
+    const chkVerInactivos = document.getElementById('chk-ver-inactivos');
+    const formNuevoProyecto = document.getElementById('form-nuevo-proyecto');
+    const nuevoProyNombre = document.getElementById('nuevo-proy-nombre');
+    const nuevoProyEstado = document.getElementById('nuevo-proy-estado');
+    const nuevoProyResultado = document.getElementById('nuevo-proy-resultado');
+    const btnCrearProyecto = document.getElementById('btn-crear-proyecto');
+    const listaProyectos = document.getElementById('lista-proyectos');
+
+    const ultimaRevisionBadge = document.getElementById('ultima-revision-badge');
+    const metricsRevision = document.getElementById('metrics-revision');
+    const progresoChecklist = document.getElementById('progreso-checklist');
+    const checklistRevision = document.getElementById('checklist-revision');
+    const btnCompletarRevision = document.getElementById('btn-completar-revision');
+    const btnReiniciarChecklist = document.getElementById('btn-reiniciar-checklist');
+
+    const resumenDb = document.getElementById('resumen-db');
+    const btnExportar = document.getElementById('btn-exportar');
+    const inputImportar = document.getElementById('input-importar');
+    const btnExportarMd = document.getElementById('btn-exportar-md');
+    const datalistContextos = document.getElementById('datalist-contextos');
+
+    const modalGtd = document.getElementById('modal-gtd');
+    const modalGtdTitulo = document.getElementById('modal-gtd-titulo');
+    const modalGtdSub = document.getElementById('modal-gtd-sub');
+    const modalGtdCerrar = document.getElementById('modal-gtd-cerrar');
+    const edTitulo = document.getElementById('ed-titulo');
+    const edContenido = document.getElementById('ed-contenido');
+    const edEstadoGrid = document.getElementById('ed-estado-grid');
+    const edDelegadoWrap = document.getElementById('ed-delegado-wrap');
+    const edDelegado = document.getElementById('ed-delegado');
+    const edContexto = document.getElementById('ed-contexto');
+    const edContextoChips = document.getElementById('ed-contexto-chips');
+    const edProyecto = document.getElementById('ed-proyecto');
+    const edNuevoProy = document.getElementById('ed-nuevo-proy');
+    const edFecha = document.getElementById('ed-fecha');
+    const edDuracion = document.getElementById('ed-duracion');
+    const edEnergia = document.getElementById('ed-energia');
+    const edBtnBorrar = document.getElementById('ed-btn-borrar');
+    const edBtnCancelar = document.getElementById('ed-btn-cancelar');
+    const edBtnGuardar = document.getElementById('ed-btn-guardar');
+    const edBtnSiguiente = document.getElementById('ed-btn-siguiente');
+
+    const modalProyecto = document.getElementById('modal-proyecto');
+    const modalProyCerrar = document.getElementById('modal-proy-cerrar');
+    const proyEdNombre = document.getElementById('proy-ed-nombre');
+    const proyEdResultado = document.getElementById('proy-ed-resultado');
+    const proyEdEstado = document.getElementById('proy-ed-estado');
+    const proyEdBorrar = document.getElementById('proy-ed-borrar');
+    const proyEdCancelar = document.getElementById('proy-ed-cancelar');
+    const proyEdGuardar = document.getElementById('proy-ed-guardar');
+
+    const toastEl = document.getElementById('toast');
+
+    if (location.protocol === 'file:' || location.protocol === 'content:') {
+      avisoProtocolo.classList.remove('oculto');
+    }
+
+    function mostrarToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('oculto');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('oculto'), 2800);
+    }
+
+    function hoyISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function sumarDiasISO(dias) {
+      const d = new Date();
+      d.setDate(d.getDate() + dias);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function diasDesde(isoString) {
+      if (!isoString) return 0;
+      const norm = isoString.includes('T') ? isoString : isoString.replace(' ', 'T') + 'Z';
+      const fecha = new Date(norm);
+      if (Number.isNaN(fecha.getTime())) return 0;
+      return Math.max(0, Math.floor((Date.now() - fecha.getTime()) / 86400000));
+    }
+
+    function formatearFechaHora(valor) {
+      if (!valor) return '';
+      const norm = valor.includes('T') ? valor : valor.replace(' ', 'T') + 'Z';
+      const fecha = new Date(norm);
+      if (Number.isNaN(fecha.getTime())) return valor;
+      return fecha.toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    function formatearFechaSolo(isoDate) {
+      if (!isoDate) return '';
+      const partes = isoDate.split('-').map(Number);
+      if (partes.length !== 3 || partes.some(Number.isNaN)) return isoDate;
+      return new Date(partes[0], partes[1] - 1, partes[2]).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' });
+    }
+
+    function normalizarContexto(valor) {
+      const t = (valor || '').trim().replace(/\s+/g, '');
+      if (!t) return '';
+      return t.startsWith('@') ? t.toLowerCase() : `@${t.toLowerCase()}`;
+    }
+
+    function ejecutarConsulta(sql, params = []) {
+      const stmt = db.prepare(sql);
+      try {
+        if (params.length) stmt.bind(params);
+        const filas = [];
+        while (stmt.step()) filas.push(stmt.getAsObject());
+        return filas;
+      } finally {
+        stmt.free();
+      }
+    }
+
+    function obtenerMeta(clave, porDefecto = '') {
+      if (!db) return porDefecto;
+      const filas = ejecutarConsulta('SELECT valor FROM meta WHERE clave = ?', [clave]);
+      return filas.length ? filas[0].valor : porDefecto;
+    }
+
+    function guardarMeta(clave, valor) {
+      db.run('INSERT OR REPLACE INTO meta (clave, valor) VALUES (?, ?)', [clave, String(valor)]);
+    }
+
+    function abrirIDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const idb = req.result;
+          if (!idb.objectStoreNames.contains(IDB_STORE)) idb.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function cargarBytesDeIDB() {
+      const idb = await abrirIDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+        tx.oncomplete = () => idb.close();
+      });
+    }
+
+    async function guardarDBEnIDB() {
+      if (!db) return;
+      const bytes = db.export();
+      const idb = await abrirIDB();
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(bytes, IDB_KEY);
+        tx.oncomplete = () => { idb.close(); resolve(); };
+        tx.onerror = () => { idb.close(); reject(tx.error); };
+      });
+    }
+
+    function migrarEsquema(database) {
+      database.run(BASE_SCHEMA_SQL);
+      const infoStmt = database.prepare('PRAGMA table_info(notas)');
+      const columnasExistentes = new Set();
+      try {
+        while (infoStmt.step()) columnasExistentes.add(infoStmt.getAsObject().name);
+      } finally {
+        infoStmt.free();
+      }
+      for (const [nombre, definicion] of COLUMNAS_MIGRACION) {
+        if (!columnasExistentes.has(nombre)) {
+          database.run(`ALTER TABLE notas ADD COLUMN ${nombre} ${definicion}`);
+        }
+      }
+      database.run("UPDATE notas SET estado = 'inbox' WHERE estado IS NULL OR estado = ''");
+      database.run('UPDATE notas SET proyecto_id = NULL WHERE proyecto_id IS NOT NULL AND proyecto_id NOT IN (SELECT id FROM proyectos)');
+      database.run('CREATE INDEX IF NOT EXISTS idx_notas_estado ON notas(estado)');
+      database.run('CREATE INDEX IF NOT EXISTS idx_notas_proyecto ON notas(proyecto_id)');
+      database.run('CREATE INDEX IF NOT EXISTS idx_notas_fecha ON notas(fecha_vencimiento)');
+    }
+
+    async function iniciarSQLite() {
+      try {
+        if (typeof initSqlJs !== 'function') {
+          throw new Error('No se pudo cargar sql.js. Comprueba tu conexión a internet la primera vez.');
+        }
+        SQL = await initSqlJs({ locateFile: (file) => `${SQL_JS_BASE}/${file}` });
+        let guardada = null;
+        try { guardada = await cargarBytesDeIDB(); } catch { guardada = null; }
+        db = guardada ? new SQL.Database(new Uint8Array(guardada)) : new SQL.Database();
+        migrarEsquema(db);
+        await guardarDBEnIDB().catch(() => {});
+
+        estadoDb.textContent = 'SQLite listo';
+        estadoDb.classList.add('ok');
+        btnCapturar.disabled = false;
+        btnCrearProyecto.disabled = false;
+        btnCompletarRevision.disabled = false;
+        btnExportar.disabled = false;
+        btnExportarMd.disabled = false;
+
+        sincronizarPreferenciaVoz();
+        renderizarTodo();
+      } catch (err) {
+        estadoDb.textContent = 'Error SQLite';
+        estadoDb.classList.add('error');
+        listaNotas.textContent = '';
+        const p = document.createElement('p');
+        p.className = 'vacio';
+        p.textContent = err.message || 'No se pudo iniciar SQLite en este navegador.';
+        listaNotas.appendChild(p);
+      }
+    }
+
+    function obtenerContadores() {
+      const counts = { inbox: 0, next: 0, waiting: 0, someday: 0, reference: 0, done: 0, total: 0, projects: 0 };
+      if (!db) return counts;
+      const filas = ejecutarConsulta('SELECT estado, COUNT(*) AS total FROM notas GROUP BY estado');
+      for (const f of filas) {
+        const c = Number(f.total || 0);
+        if (f.estado in counts) counts[f.estado] = c;
+        counts.total += c;
+      }
+      counts.projects = Number(ejecutarConsulta("SELECT COUNT(*) AS total FROM proyectos WHERE estado = 'activo'")[0]?.total || 0);
+      return counts;
+    }
+
+    function obtenerProyectos() {
+      if (!db) return [];
+      return ejecutarConsulta(`
+        SELECT p.id, p.nombre, p.resultado, p.estado, p.creado_en,
+          SUM(CASE WHEN n.estado = 'next' THEN 1 ELSE 0 END) AS next_count,
+          SUM(CASE WHEN n.estado = 'waiting' THEN 1 ELSE 0 END) AS waiting_count,
+          SUM(CASE WHEN n.estado = 'someday' THEN 1 ELSE 0 END) AS someday_count,
+          SUM(CASE WHEN n.estado = 'inbox' THEN 1 ELSE 0 END) AS inbox_count,
+          SUM(CASE WHEN n.estado = 'reference' THEN 1 ELSE 0 END) AS ref_count,
+          SUM(CASE WHEN n.estado = 'done' THEN 1 ELSE 0 END) AS done_count
+        FROM proyectos p
+        LEFT JOIN notas n ON n.proyecto_id = p.id
+        GROUP BY p.id
+        ORDER BY CASE p.estado WHEN 'activo' THEN 0 WHEN 'someday' THEN 1 ELSE 2 END, p.nombre COLLATE NOCASE ASC
+      `);
+    }
+
+    function obtenerContextosDisponibles() {
+      const set = new Set(CONTEXTOS_BASE);
+      if (db) {
+        const filas = ejecutarConsulta("SELECT DISTINCT contexto FROM notas WHERE contexto != '' ORDER BY contexto ASC");
+        for (const f of filas) if (f.contexto) set.add(f.contexto);
+      }
+      return Array.from(set);
+    }
+
+    function obtenerNotasFiltradas() {
+      if (!db) return [];
+      const where = [];
+      const params = [];
+      const q = buscador.value.trim();
+
+      if (!buscarEnTodo && !filtroSoloVencidas) {
+        where.push('n.estado = ?');
+        params.push(vistaActual);
+      } else if (filtroSoloVencidas) {
+        where.push("n.estado IN ('next', 'waiting') AND n.fecha_vencimiento != '' AND n.fecha_vencimiento <= ?");
+        params.push(hoyISO());
+      }
+
+      if (q) {
+        const p = `%${q}%`;
+        where.push("(n.titulo LIKE ? OR n.contenido LIKE ? OR n.contexto LIKE ? OR n.delegado_a LIKE ? OR COALESCE(p.nombre, '') LIKE ?)");
+        params.push(p, p, p, p, p);
+      }
+      if (filtroContexto) { where.push('n.contexto = ?'); params.push(filtroContexto); }
+      if (filtroProyecto === '__none__') { where.push('n.proyecto_id IS NULL'); }
+      else if (filtroProyecto) { where.push('n.proyecto_id = ?'); params.push(Number(filtroProyecto)); }
+      if (filtroTiempo) { where.push('n.duracion_min IS NOT NULL AND n.duracion_min <= ?'); params.push(Number(filtroTiempo)); }
+      if (filtroEnergia) { where.push('n.energia = ?'); params.push(filtroEnergia); }
+
+      const sqlWhere = where.length ? `WHERE ${where.join(' AND ')}` : '';
+      let order = 'ORDER BY n.id DESC';
+      if (vistaActual === 'next' || vistaActual === 'waiting' || filtroSoloVencidas) {
+        order = "ORDER BY CASE WHEN n.fecha_vencimiento != '' THEN 0 ELSE 1 END, n.fecha_vencimiento ASC, n.id DESC";
+      } else if (vistaActual === 'done') {
+        order = "ORDER BY CASE WHEN n.completado_en != '' THEN n.completado_en ELSE n.creado_en END DESC, n.id DESC";
+      }
+
+      return ejecutarConsulta(`
+        SELECT n.*, p.nombre AS proyecto_nombre
+        FROM notas n
+        LEFT JOIN proyectos p ON p.id = n.proyecto_id
+        ${sqlWhere}
+        ${order}
+      `, params);
+    }
+
+    function obtenerMetricasRevision() {
+      const hoy = hoyISO();
+      const counts = obtenerContadores();
+      const vencidas = Number(ejecutarConsulta(
+        "SELECT COUNT(*) AS total FROM notas WHERE estado IN ('next', 'waiting') AND fecha_vencimiento != '' AND fecha_vencimiento <= ?",
+        [hoy]
+      )[0]?.total || 0);
+      const proySinAccion = obtenerProyectos().filter((p) => p.estado === 'activo' && Number(p.next_count || 0) === 0).length;
+      const waitingRows = ejecutarConsulta("SELECT creado_en, actualizado_en FROM notas WHERE estado = 'waiting'");
+      let esperaAntigua = 0;
+      for (const r of waitingRows) if (diasDesde(r.actualizado_en || r.creado_en) >= 7) esperaAntigua++;
+      const hace7 = new Date(Date.now() - 7 * 86400000).toISOString();
+      const hechasSemana = Number(ejecutarConsulta(
+        "SELECT COUNT(*) AS total FROM notas WHERE estado = 'done' AND completado_en >= ?",
+        [hace7]
+      )[0]?.total || 0);
+      return { counts, vencidas, proySinAccion, esperaAntigua, hechasSemana };
+    }
+
+    function actualizarDestinoCaptura() {
+      const st = capturaEstado.value;
+      const info = ESTADOS_GTD[st] || ESTADOS_GTD.inbox;
+      destinoBadge.textContent = `Destino: ${info.label}`;
+      btnCapturar.textContent = st === 'inbox' ? 'Capturar en Bandeja' : `Guardar en ${info.label}`;
+      capturaDelegadoWrap.classList.toggle('oculto', st !== 'waiting');
+    }
+
+    function poblarSelectoresProyectosYContextos() {
+      const contextos = obtenerContextosDisponibles();
+      datalistContextos.textContent = '';
+      for (const c of contextos) {
+        const opt = document.createElement('option');
+        opt.value = c;
+        datalistContextos.appendChild(opt);
+      }
+
+      const proyectos = obtenerProyectos();
+      const llenar = (selectEl, etiquetaVacia, incluirTodos, soloNoCompletados) => {
+        const prev = selectEl.value;
+        selectEl.textContent = '';
+        const opt0 = document.createElement('option');
+        opt0.value = '';
+        opt0.textContent = etiquetaVacia;
+        selectEl.appendChild(opt0);
+        if (incluirTodos) {
+          const optNone = document.createElement('option');
+          optNone.value = '__none__';
+          optNone.textContent = 'Sin proyecto';
+          selectEl.appendChild(optNone);
+        }
+        for (const p of proyectos) {
+          if (soloNoCompletados && p.estado === 'completado') continue;
+          const opt = document.createElement('option');
+          opt.value = String(p.id);
+          opt.textContent = p.estado === 'someday' ? `${p.nombre} (algún día)` : (p.estado === 'completado' ? `${p.nombre} (hecho)` : p.nombre);
+          selectEl.appendChild(opt);
+        }
+        if ([...selectEl.options].some((o) => o.value === prev)) selectEl.value = prev;
+      };
+
+      llenar(capturaProyecto, 'Sin proyecto', false, true);
+      llenar(filtroProyectoSel, 'Todos los proyectos', true, false);
+      llenar(edProyecto, 'Sin proyecto', false, false);
+
+      edContextoChips.textContent = '';
+      for (const c of contextos) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-filtro' + (normalizarContexto(edContexto.value) === c ? ' activo' : '');
+        b.textContent = c;
+        b.addEventListener('click', () => {
+          edContexto.value = normalizarContexto(edContexto.value) === c ? '' : c;
+          poblarChipsModalContexto();
+        });
+        edContextoChips.appendChild(b);
+      }
+    }
+
+    function poblarChipsModalContexto() {
+      const actual = normalizarContexto(edContexto.value);
+      for (const btn of edContextoChips.querySelectorAll('button')) {
+        btn.classList.toggle('activo', btn.textContent === actual);
+      }
+    }
+
+    function renderizarTabs() {
+      const m = obtenerMetricasRevision();
+      const hayAlertaRev = m.counts.inbox > 0 || m.vencidas > 0 || m.proySinAccion > 0 || m.esperaAntigua > 0;
+      tabsGtd.textContent = '';
+      for (const v of VISTAS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tab-btn' + (vistaActual === v.id ? ' activa' : '');
+        btn.textContent = v.label + ' ';
+        let countVal = null;
+        let alerta = false;
+        if (v.id in m.counts) { countVal = m.counts[v.id]; if (v.id === 'inbox' && countVal > 0) alerta = true; }
+        else if (v.id === 'projects') { countVal = m.counts.projects; }
+        else if (v.id === 'review' && hayAlertaRev) { countVal = '!'; alerta = true; }
+        if (countVal !== null) {
+          const span = document.createElement('span');
+          span.className = 'tab-count' + (alerta ? ' alerta' : '');
+          span.textContent = String(countVal);
+          btn.appendChild(span);
+        }
+        btn.addEventListener('click', () => { filtroSoloVencidas = false; vistaActual = v.id; renderizarTodo(); });
+        tabsGtd.appendChild(btn);
+      }
+      resumenDb.textContent = `${m.counts.total} notas · ${obtenerProyectos().length} proy.`;
+    }
+
+    function renderizarChipsContexto() {
+      const contextos = obtenerContextosDisponibles();
+      chipsContextos.textContent = '';
+      const crearChip = (label, valor) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip-filtro' + (filtroContexto === valor ? ' activo' : '');
+        b.textContent = label;
+        b.addEventListener('click', () => { filtroContexto = valor; renderizarVistaLista(); });
+        return b;
+      };
+      chipsContextos.appendChild(crearChip('Todos', ''));
+      for (const c of contextos) chipsContextos.appendChild(crearChip(c, c));
+    }
+
+    function renderizarVistaLista() {
+      const counts = obtenerContadores();
+      const esInbox = vistaActual === 'inbox' && !filtroSoloVencidas;
+      const esAccionable = ['next', 'waiting', 'someday'].includes(vistaActual) || buscarEnTodo || filtroSoloVencidas;
+
+      if (filtroSoloVencidas) tituloVista.textContent = 'Vencidas y para hoy';
+      else if (buscarEnTodo && buscador.value.trim()) tituloVista.textContent = 'Búsqueda en todo GTD';
+      else if (buscarEnTodo && filtroProyecto && filtroProyecto !== '__none__') tituloVista.textContent = 'Elementos del proyecto';
+      else if (buscarEnTodo) tituloVista.textContent = 'Todas las listas GTD';
+      else tituloVista.textContent = ESTADOS_GTD[vistaActual]?.label || 'Lista';
+
+      btnProcesarBandeja.classList.toggle('oculto', !(esInbox && counts.inbox > 0));
+      if (esInbox && counts.inbox > 0) btnProcesarBandeja.textContent = `Procesar Bandeja (${counts.inbox})`;
+
+      btnScopeBusqueda.textContent = buscarEnTodo ? 'Todo GTD' : 'Solo aquí';
+      btnScopeBusqueda.classList.toggle('btn-soft', buscarEnTodo);
+      btnScopeBusqueda.classList.toggle('btn-secundario', !buscarEnTodo);
+
+      filtrosGtd.style.display = esAccionable ? 'flex' : 'none';
+      filtrosGtd.classList.toggle('oculto', !esAccionable);
+      if (esAccionable) renderizarChipsContexto();
+
+      const hayFiltros = Boolean(filtroContexto || filtroProyecto || filtroTiempo || filtroEnergia || filtroSoloVencidas);
+      btnLimpiarFiltros.classList.toggle('oculto', !hayFiltros);
+
+      if (filtroProyecto && filtroProyecto !== '__none__') {
+        const proy = obtenerProyectos().find((p) => String(p.id) === filtroProyecto);
+        bannerProyectoActivo.classList.toggle('oculto', !proy);
+        if (proy) bannerProyectoTexto.textContent = `Filtrando por proyecto: ${proy.nombre}`;
+      } else {
+        bannerProyectoActivo.classList.add('oculto');
+      }
+
+      const notas = obtenerNotasFiltradas();
+      listaNotas.textContent = '';
+      if (notas.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'vacio';
+        if (buscador.value.trim() || hayFiltros) p.textContent = 'No hay elementos que coincidan con los filtros actuales.';
+        else if (vistaActual === 'inbox') p.textContent = 'Bandeja vacía. ¡Mente despejada!';
+        else if (vistaActual === 'next') p.textContent = 'No hay próximas acciones. Clarifica tu Bandeja para añadir algunas.';
+        else if (vistaActual === 'waiting') p.textContent = 'No tienes nada en espera de otras personas.';
+        else if (vistaActual === 'someday') p.textContent = 'Sin ideas en Algún día / Tal vez.';
+        else if (vistaActual === 'reference') p.textContent = 'Sin notas de referencia guardadas.';
+        else p.textContent = 'Aún no hay elementos completados.';
+        listaNotas.appendChild(p);
+        return;
+      }
+
+      const hoy = hoyISO();
+      for (const nota of notas) {
+        const card = document.createElement('article');
+        let claseEstado = '';
+        if (nota.estado === 'done') claseEstado = ' hecha';
+        else if (nota.fecha_vencimiento && nota.fecha_vencimiento < hoy) claseEstado = ' vencida';
+        else if (nota.fecha_vencimiento === hoy) claseEstado = ' hoy';
+        card.className = `item-card${claseEstado}`;
+
+        const cabecera = document.createElement('div');
+        cabecera.className = 'item-cabecera';
+        const titulo = document.createElement('span');
+        titulo.className = 'item-titulo';
+        titulo.textContent = nota.titulo && nota.titulo.trim()
+          ? nota.titulo
+          : nota.contenido.slice(0, 60) + (nota.contenido.length > 60 ? '…' : '');
+        const fechaCreacion = document.createElement('span');
+        fechaCreacion.className = 'item-fecha-creacion';
+        fechaCreacion.textContent = nota.estado === 'done' && nota.completado_en
+          ? `Hecho ${formatearFechaHora(nota.completado_en)}`
+          : formatearFechaHora(nota.creado_en);
+        cabecera.append(titulo, fechaCreacion);
+        card.appendChild(cabecera);
+
+        if ((nota.titulo && nota.titulo.trim() && nota.contenido) || nota.contenido.length > 60) {
+          const cuerpo = document.createElement('p');
+          cuerpo.className = 'item-texto';
+          cuerpo.textContent = nota.contenido;
+          card.appendChild(cuerpo);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'item-meta';
+        const addBadge = (txt, cls = '') => {
+          const b = document.createElement('span');
+          b.className = `badge ${cls}`;
+          b.textContent = txt;
+          meta.appendChild(b);
+        };
+
+        if (buscarEnTodo || filtroSoloVencidas) {
+          const stInfo = ESTADOS_GTD[nota.estado] || ESTADOS_GTD.inbox;
+          addBadge(stInfo.corto, stInfo.badge);
+        }
+        if (nota.estado === 'waiting') {
+          const dias = diasDesde(nota.actualizado_en || nota.creado_en);
+          addBadge(nota.delegado_a ? `Esperando a ${nota.delegado_a} · ${dias}d` : `En espera · ${dias}d`, dias >= 7 ? 'warn' : '');
+        }
+        if (nota.contexto) addBadge(nota.contexto, 'primary');
+        if (nota.proyecto_nombre) addBadge(`📁 ${nota.proyecto_nombre}`, 'purple');
+        if (nota.fecha_vencimiento) {
+          if (nota.estado !== 'done' && nota.fecha_vencimiento < hoy) addBadge(`Vencida · ${formatearFechaSolo(nota.fecha_vencimiento)}`, 'error');
+          else if (nota.estado !== 'done' && nota.fecha_vencimiento === hoy) addBadge(`Hoy · ${formatearFechaSolo(nota.fecha_vencimiento)}`, 'warn');
+          else addBadge(`Fecha: ${formatearFechaSolo(nota.fecha_vencimiento)}`);
+        }
+        if (nota.duracion_min) addBadge(nota.duracion_min >= 120 ? '+1 h' : `${nota.duracion_min} min`);
+        if (nota.energia) addBadge(`Energía ${nota.energia}`);
+        if (meta.childElementCount > 0) card.appendChild(meta);
+
+        const acciones = document.createElement('div');
+        acciones.className = 'item-acciones';
+        const btnClarificar = document.createElement('button');
+        btnClarificar.type = 'button';
+        btnClarificar.className = nota.estado === 'inbox' ? 'btn-sm' : 'btn-sm btn-soft';
+        btnClarificar.textContent = nota.estado === 'inbox' ? 'Clarificar' : 'Editar / Mover';
+        btnClarificar.addEventListener('click', () => abrirModalGTD(nota.id, false));
+
+        const btnHecho = document.createElement('button');
+        btnHecho.type = 'button';
+        btnHecho.className = nota.estado === 'done' ? 'btn-sm btn-secundario' : 'btn-sm btn-ok';
+        btnHecho.textContent = nota.estado === 'done' ? 'Reabrir' : '✓ Hecho';
+        btnHecho.addEventListener('click', () => alternarHecho(nota));
+
+        const btnCopiar = document.createElement('button');
+        btnCopiar.type = 'button';
+        btnCopiar.className = 'btn-sm btn-secundario';
+        btnCopiar.textContent = 'Copiar';
+        btnCopiar.addEventListener('click', () => copiarTexto(nota.titulo ? `${nota.titulo}\n${nota.contenido}` : nota.contenido));
+
+        const btnBorrar = document.createElement('button');
+        btnBorrar.type = 'button';
+        btnBorrar.className = 'btn-sm btn-peligro';
+        btnBorrar.textContent = 'Borrar';
+        btnBorrar.addEventListener('click', () => borrarNota(nota.id));
+
+        acciones.append(btnClarificar, btnHecho, btnCopiar, btnBorrar);
+        card.appendChild(acciones);
+        listaNotas.appendChild(card);
+      }
+    }
+
+    function renderizarVistaProyectos() {
+      const todos = obtenerProyectos();
+      const visibles = chkVerInactivos.checked ? todos : todos.filter((p) => p.estado === 'activo');
+      listaProyectos.textContent = '';
+      if (visibles.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'vacio';
+        p.textContent = todos.length === 0
+          ? 'Aún no has creado ningún proyecto. Un proyecto es cualquier resultado que requiere más de un paso.'
+          : 'No hay proyectos activos. Marca «Ver completados / algún día» para ver los demás.';
+        listaProyectos.appendChild(p);
+        return;
+      }
+
+      for (const p of visibles) {
+        const nextC = Number(p.next_count || 0);
+        const waitC = Number(p.waiting_count || 0);
+        const doneC = Number(p.done_count || 0);
+        const sinAccion = p.estado === 'activo' && nextC === 0;
+
+        const card = document.createElement('article');
+        card.className = 'proyecto-card' + (sinAccion ? ' sin-accion' : '');
+        const cab = document.createElement('div');
+        cab.className = 'item-cabecera';
+        const nombre = document.createElement('span');
+        nombre.className = 'item-titulo';
+        nombre.textContent = p.nombre;
+        const badgeEstado = document.createElement('span');
+        badgeEstado.className = `badge ${p.estado === 'activo' ? 'ok' : (p.estado === 'someday' ? 'purple' : '')}`;
+        badgeEstado.textContent = p.estado === 'activo' ? 'Activo' : (p.estado === 'someday' ? 'Algún día' : 'Completado');
+        cab.append(nombre, badgeEstado);
+        card.appendChild(cab);
+
+        if (p.resultado) {
+          const res = document.createElement('p');
+          res.className = 'proyecto-resultado';
+          res.textContent = `Resultado: ${p.resultado}`;
+          card.appendChild(res);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'item-meta';
+        const addB = (txt, cls = '') => {
+          const b = document.createElement('span');
+          b.className = `badge ${cls}`;
+          b.textContent = txt;
+          meta.appendChild(b);
+        };
+        addB(`${nextC} próximas`, nextC > 0 ? 'ok' : '');
+        if (waitC > 0) addB(`${waitC} en espera`, 'warn');
+        if (doneC > 0) addB(`${doneC} hechas`);
+        if (sinAccion) addB(waitC > 0 ? 'Sin próxima acción (solo espera)' : '⚠ Sin próxima acción', 'warn');
+        card.appendChild(meta);
+
+        const acciones = document.createElement('div');
+        acciones.className = 'item-acciones';
+        const btnVer = document.createElement('button');
+        btnVer.type = 'button';
+        btnVer.className = 'btn-sm btn-soft';
+        btnVer.textContent = 'Ver elementos';
+        btnVer.addEventListener('click', () => {
+          filtroProyecto = String(p.id);
+          filtroProyectoSel.value = String(p.id);
+          buscarEnTodo = true;
+          filtroSoloVencidas = false;
+          vistaActual = 'next';
+          renderizarTodo();
+        });
+
+        const btnAdd = document.createElement('button');
+        btnAdd.type = 'button';
+        btnAdd.className = 'btn-sm btn-ok';
+        btnAdd.textContent = '+ Acción';
+        btnAdd.addEventListener('click', () => {
+          detallesCaptura.open = true;
+          capturaEstado.value = 'next';
+          capturaProyecto.value = String(p.id);
+          actualizarDestinoCaptura();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          capturaTexto.focus();
+          mostrarToast(`Nueva acción asignada a «${p.nombre}»`);
+        });
+
+        const btnEditar = document.createElement('button');
+        btnEditar.type = 'button';
+        btnEditar.className = 'btn-sm btn-secundario';
+        btnEditar.textContent = 'Editar';
+        btnEditar.addEventListener('click', () => abrirModalProyecto(p));
+
+        acciones.append(btnVer, btnAdd, btnEditar);
+        card.appendChild(acciones);
+        listaProyectos.appendChild(card);
+      }
+    }
+
+    function renderizarVistaRevision() {
+      const m = obtenerMetricasRevision();
+      const ult = obtenerMeta('ultima_revision_gtd', '');
+      ultimaRevisionBadge.textContent = ult ? `Última: ${formatearFechaHora(ult)}` : 'Sin revisiones previas';
+
+      metricsRevision.textContent = '';
+      const tarjetas = [
+        { num: m.counts.inbox, label: 'Elementos en Bandeja', cls: m.counts.inbox > 0 ? 'warn' : 'ok', accion: () => { filtroSoloVencidas = false; vistaActual = 'inbox'; renderizarTodo(); } },
+        { num: m.vencidas, label: 'Vencidas o para hoy', cls: m.vencidas > 0 ? 'danger' : 'ok', accion: () => { filtroSoloVencidas = true; vistaActual = 'next'; renderizarTodo(); } },
+        { num: m.proySinAccion, label: 'Proyectos sin próxima acción', cls: m.proySinAccion > 0 ? 'warn' : 'ok', accion: () => { filtroSoloVencidas = false; vistaActual = 'projects'; renderizarTodo(); } },
+        { num: m.esperaAntigua, label: 'En espera ≥ 7 días', cls: m.esperaAntigua > 0 ? 'warn' : 'ok', accion: () => { filtroSoloVencidas = false; vistaActual = 'waiting'; renderizarTodo(); } },
+        { num: m.counts.someday, label: 'En Algún día / Tal vez', cls: '', accion: () => { filtroSoloVencidas = false; vistaActual = 'someday'; renderizarTodo(); } },
+        { num: m.hechasSemana, label: 'Completadas (últimos 7 días)', cls: m.hechasSemana > 0 ? 'ok' : '', accion: () => { filtroSoloVencidas = false; vistaActual = 'done'; renderizarTodo(); } }
+      ];
+      for (const t of tarjetas) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'metric-btn';
+        const n = document.createElement('span');
+        n.className = `metric-num ${t.cls}`;
+        n.textContent = String(t.num);
+        const l = document.createElement('span');
+        l.className = 'metric-label';
+        l.textContent = t.label;
+        b.append(n, l);
+        b.addEventListener('click', t.accion);
+        metricsRevision.appendChild(b);
+      }
+
+      let estadoChecks = {};
+      try { estadoChecks = JSON.parse(obtenerMeta('checklist_revision', '{}')); } catch { estadoChecks = {}; }
+      checklistRevision.textContent = '';
+      let grupoActual = '';
+      let marcados = 0;
+      for (const item of CHECKLIST_REVISION) {
+        if (item.grupo !== grupoActual) {
+          grupoActual = item.grupo;
+          const h = document.createElement('div');
+          h.className = 'check-group-title';
+          h.textContent = grupoActual;
+          checklistRevision.appendChild(h);
+        }
+        const checked = Boolean(estadoChecks[item.id]);
+        if (checked) marcados++;
+        const lbl = document.createElement('label');
+        lbl.className = 'check-item' + (checked ? ' marcado' : '');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = checked;
+        input.addEventListener('change', async () => {
+          estadoChecks[item.id] = input.checked;
+          lbl.classList.toggle('marcado', input.checked);
+          guardarMeta('checklist_revision', JSON.stringify(estadoChecks));
+          await guardarDBEnIDB().catch(() => {});
+          progresoChecklist.textContent = `${CHECKLIST_REVISION.filter((i) => estadoChecks[i.id]).length} / ${CHECKLIST_REVISION.length}`;
+        });
+        const span = document.createElement('span');
+        span.textContent = item.texto;
+        lbl.append(input, span);
+        checklistRevision.appendChild(lbl);
+      }
+      progresoChecklist.textContent = `${marcados} / ${CHECKLIST_REVISION.length}`;
+    }
+
+    function renderizarTodo() {
+      poblarSelectoresProyectosYContextos();
+      renderizarTabs();
+      vistaLista.classList.toggle('oculto', vistaActual === 'projects' || vistaActual === 'review');
+      vistaProyectos.classList.toggle('oculto', vistaActual !== 'projects');
+      vistaRevision.classList.toggle('oculto', vistaActual !== 'review');
+      if (vistaActual === 'projects') renderizarVistaProyectos();
+      else if (vistaActual === 'review') renderizarVistaRevision();
+      else renderizarVistaLista();
+    }
+
+    async function alternarHecho(nota) {
+      if (!db) return;
+      const ahora = new Date().toISOString();
+      if (nota.estado === 'done') {
+        db.run("UPDATE notas SET estado = 'next', completado_en = '', actualizado_en = ? WHERE id = ?", [ahora, nota.id]);
+        mostrarToast('Acción reabierta en Próximas.');
+      } else {
+        db.run("UPDATE notas SET estado = 'done', completado_en = ?, actualizado_en = ? WHERE id = ?", [ahora, ahora, nota.id]);
+        mostrarToast('¡Hecho! Movida a Completadas.');
+      }
+      await guardarDBEnIDB().catch(() => {});
+      renderizarTodo();
+    }
+
+    async function copiarTexto(texto) {
+      try { await navigator.clipboard.writeText(texto); mostrarToast('Texto copiado al portapapeles.'); }
+      catch { mostrarToast('No se pudo copiar automáticamente.'); }
+    }
+
+    async function borrarNota(id) {
+      if (!db || !confirm('¿Eliminar este elemento de SQLite?')) return false;
+      db.run('DELETE FROM notas WHERE id = ?', [id]);
+      await guardarDBEnIDB().catch(() => {});
+      mostrarToast('Elemento eliminado.');
+      renderizarTodo();
+      return true;
+    }
+
+    function crearProyectoSQL(nombre, resultado = '', estado = 'activo') {
+      const limpio = nombre.trim();
+      if (!limpio) return null;
+      const existente = ejecutarConsulta('SELECT id FROM proyectos WHERE nombre = ? COLLATE NOCASE', [limpio]);
+      if (existente.length > 0) return Number(existente[0].id);
+      db.run(
+        'INSERT INTO proyectos (nombre, resultado, estado, creado_en) VALUES (?, ?, ?, ?)',
+        [limpio, resultado.trim(), estado, new Date().toISOString()]
+      );
+      return Number(db.exec('SELECT last_insert_rowid() AS id')[0].values[0][0]);
+    }
+
+    capturaEstado.addEventListener('change', actualizarDestinoCaptura);
+
+    btnCapturar.addEventListener('click', async () => {
+      if (!db) return;
+      if (dictando && recognition) { escuchandoActivo = false; recognition.abort(); }
+      const contenido = capturaTexto.value.trim();
+      const titulo = capturaTitulo.value.trim();
+      if (!contenido && !titulo) { estadoVoz.textContent = 'Dicta o escribe algo antes de capturar.'; return; }
+
+      const estado = capturaEstado.value || 'inbox';
+      const contexto = normalizarContexto(capturaContexto.value);
+      const proyectoId = capturaProyecto.value ? Number(capturaProyecto.value) : null;
+      const delegado = estado === 'waiting' ? capturaDelegado.value.trim() : '';
+      const fecha = capturaFecha.value || '';
+      const duracion = capturaDuracion.value ? Number(capturaDuracion.value) : null;
+      const energia = capturaEnergia.value || '';
+      const ahora = new Date().toISOString();
+
+      try {
+        db.run(
+          `INSERT INTO notas (
+            titulo, contenido, idioma, creado_en,
+            estado, contexto, proyecto_id, delegado_a,
+            fecha_vencimiento, energia, duracion_min, actualizado_en
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [titulo, contenido || titulo, idiomaSelect.value, ahora, estado, contexto, proyectoId, delegado, fecha, energia, duracion, ahora]
+        );
+        await guardarDBEnIDB();
+        capturaTexto.value = '';
+        capturaTitulo.value = '';
+        capturaDelegado.value = '';
+        textoBase = '';
+        const destLabel = ESTADOS_GTD[estado]?.label || 'Bandeja';
+        estadoVoz.textContent = `Guardado en ${destLabel}.`;
+        mostrarToast(`Capturado en ${destLabel}`);
+        renderizarTodo();
+      } catch {
+        estadoVoz.textContent = 'Error al guardar en la base local del navegador.';
+      }
+    });
+
+    btnLimpiar.addEventListener('click', () => {
+      if (dictando && recognition) { escuchandoActivo = false; recognition.abort(); }
+      capturaTexto.value = '';
+      capturaTitulo.value = '';
+      capturaContexto.value = '';
+      capturaDelegado.value = '';
+      capturaFecha.value = '';
+      capturaDuracion.value = '';
+      capturaEnergia.value = '';
+      capturaProyecto.value = '';
+      capturaEstado.value = 'inbox';
+      textoBase = '';
+      actualizarDestinoCaptura();
+      estadoVoz.textContent = 'Campos vaciados.';
+    });
+
+    buscador.addEventListener('input', () => renderizarVistaLista());
+    btnScopeBusqueda.addEventListener('click', () => { buscarEnTodo = !buscarEnTodo; renderizarVistaLista(); });
+    filtroProyectoSel.addEventListener('change', () => { filtroProyecto = filtroProyectoSel.value; renderizarVistaLista(); });
+    filtroTiempoSel.addEventListener('change', () => { filtroTiempo = filtroTiempoSel.value; renderizarVistaLista(); });
+    filtroEnergiaSel.addEventListener('change', () => { filtroEnergia = filtroEnergiaSel.value; renderizarVistaLista(); });
+    btnQuitarProyecto.addEventListener('click', () => { filtroProyecto = ''; filtroProyectoSel.value = ''; buscarEnTodo = false; renderizarVistaLista(); });
+    btnLimpiarFiltros.addEventListener('click', () => {
+      filtroContexto = ''; filtroProyecto = ''; filtroTiempo = ''; filtroEnergia = ''; filtroSoloVencidas = false;
+      filtroProyectoSel.value = ''; filtroTiempoSel.value = ''; filtroEnergiaSel.value = '';
+      renderizarTodo();
+    });
+
+    btnProcesarBandeja.addEventListener('click', () => {
+      const filas = ejecutarConsulta("SELECT id FROM notas WHERE estado = 'inbox' ORDER BY id ASC LIMIT 1");
+      if (filas.length) abrirModalGTD(Number(filas[0].id), true);
+    });
+
+    chkVerInactivos.addEventListener('change', () => renderizarVistaProyectos());
+    formNuevoProyecto.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+      const nombre = nuevoProyNombre.value.trim();
+      if (!nombre) return;
+      try {
+        if (ejecutarConsulta('SELECT id FROM proyectos WHERE nombre = ? COLLATE NOCASE', [nombre]).length) {
+          mostrarToast('Ya existe un proyecto con ese nombre.');
+          return;
+        }
+        crearProyectoSQL(nombre, nuevoProyResultado.value, nuevoProyEstado.value);
+        await guardarDBEnIDB();
+        nuevoProyNombre.value = '';
+        nuevoProyResultado.value = '';
+        nuevoProyEstado.value = 'activo';
+        mostrarToast(`Proyecto «${nombre}» creado.`);
+        renderizarTodo();
+      } catch {
+        mostrarToast('No se pudo crear el proyecto.');
+      }
+    });
+
+    btnCompletarRevision.addEventListener('click', async () => {
+      if (!db) return;
+      guardarMeta('ultima_revision_gtd', new Date().toISOString());
+      guardarMeta('checklist_revision', '{}');
+      await guardarDBEnIDB().catch(() => {});
+      mostrarToast('¡Revisión semanal completada!');
+      renderizarTodo();
+    });
+    btnReiniciarChecklist.addEventListener('click', async () => {
+      if (!db) return;
+      guardarMeta('checklist_revision', '{}');
+      await guardarDBEnIDB().catch(() => {});
+      renderizarVistaRevision();
+      mostrarToast('Checks reiniciados.');
+    });
+
+    function renderizarGridEstadosModal() {
+      edEstadoGrid.textContent = '';
+      for (const [key, info] of Object.entries(ESTADOS_GTD)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pill-opcion' + (edEstadoSeleccionado === key ? ' activo' : '');
+        b.textContent = info.label;
+        b.addEventListener('click', () => {
+          edEstadoSeleccionado = key;
+          edDelegadoWrap.classList.toggle('oculto', key !== 'waiting');
+          renderizarGridEstadosModal();
+        });
+        edEstadoGrid.appendChild(b);
+      }
+    }
+
+    function abrirModalGTD(id, modoBandeja = false) {
+      if (!db) return;
+      const filas = ejecutarConsulta('SELECT * FROM notas WHERE id = ?', [id]);
+      if (!filas.length) return;
+      const nota = filas[0];
+      notaModalId = Number(nota.id);
+      modoProcesarBandeja = modoBandeja;
+      poblarSelectoresProyectosYContextos();
+
+      edTitulo.value = nota.titulo || '';
+      edContenido.value = nota.contenido || '';
+      edEstadoSeleccionado = nota.estado || 'inbox';
+      edDelegado.value = nota.delegado_a || '';
+      edContexto.value = nota.contexto || '';
+      edProyecto.value = nota.proyecto_id ? String(nota.proyecto_id) : '';
+      edNuevoProy.value = '';
+      edFecha.value = nota.fecha_vencimiento || '';
+      edDuracion.value = nota.duracion_min ? String(nota.duracion_min) : '';
+      edEnergia.value = nota.energia || '';
+      edDelegadoWrap.classList.toggle('oculto', edEstadoSeleccionado !== 'waiting');
+      renderizarGridEstadosModal();
+      poblarChipsModalContexto();
+
+      const pendientes = obtenerContadores().inbox;
+      modalGtdTitulo.textContent = nota.estado === 'inbox' ? 'Clarificar elemento' : 'Editar / Mover';
+      if (modoProcesarBandeja && pendientes > 0) {
+        modalGtdSub.textContent = `Bandeja: ${pendientes} pendiente${pendientes === 1 ? '' : 's'}`;
+        modalGtdSub.classList.remove('oculto');
+        edBtnSiguiente.textContent = pendientes > 1 ? 'Guardar y siguiente →' : 'Guardar y cerrar';
+        edBtnSiguiente.classList.remove('oculto');
+      } else {
+        modalGtdSub.classList.add('oculto');
+        edBtnSiguiente.classList.add('oculto');
+      }
+      modalGtd.classList.remove('oculto');
+    }
+
+    function cerrarModalGTD() {
+      modalGtd.classList.add('oculto');
+      notaModalId = null;
+      modoProcesarBandeja = false;
+    }
+
+    async function guardarModalGTD(irASiguiente = false) {
+      if (!db || notaModalId === null) return;
+      const titulo = edTitulo.value.trim();
+      const contenido = edContenido.value.trim();
+      if (!titulo && !contenido) { mostrarToast('Escribe un título o contenido.'); return; }
+
+      let proyectoId = edProyecto.value ? Number(edProyecto.value) : null;
+      const nuevoProy = edNuevoProy.value.trim();
+      if (nuevoProy) proyectoId = crearProyectoSQL(nuevoProy, '', 'activo');
+
+      const ahora = new Date().toISOString();
+      const estado = edEstadoSeleccionado;
+      const completadoEn = estado === 'done' ? ahora : '';
+      const delegado = estado === 'waiting' ? edDelegado.value.trim() : '';
+      const contexto = normalizarContexto(edContexto.value);
+      const fecha = edFecha.value || '';
+      const duracion = edDuracion.value ? Number(edDuracion.value) : null;
+      const energia = edEnergia.value || '';
+
+      db.run(
+        `UPDATE notas SET
+          titulo = ?, contenido = ?, estado = ?, contexto = ?,
+          proyecto_id = ?, delegado_a = ?, fecha_vencimiento = ?,
+          duracion_min = ?, energia = ?, completado_en = ?, actualizado_en = ?
+        WHERE id = ?`,
+        [titulo, contenido || titulo, estado, contexto, proyectoId, delegado, fecha, duracion, energia, completadoEn, ahora, notaModalId]
+      );
+      await guardarDBEnIDB().catch(() => {});
+      const idPrevio = notaModalId;
+      renderizarTodo();
+
+      if (irASiguiente) {
+        const nextRows = ejecutarConsulta("SELECT id FROM notas WHERE estado = 'inbox' AND id != ? ORDER BY id ASC LIMIT 1", [idPrevio]);
+        if (nextRows.length) {
+          abrirModalGTD(Number(nextRows[0].id), true);
+          mostrarToast(`Movido a ${ESTADOS_GTD[estado].label}`);
+          return;
+        }
+        cerrarModalGTD();
+        const restantes = obtenerContadores().inbox;
+        mostrarToast(restantes === 0 ? '¡Bandeja procesada por completo!' : `Revisión terminada (${restantes} pendiente${restantes === 1 ? '' : 's'} en Bandeja).`);
+        return;
+      }
+      cerrarModalGTD();
+      mostrarToast(`Guardado en ${ESTADOS_GTD[estado].label}`);
+    }
+
+    edContexto.addEventListener('input', poblarChipsModalContexto);
+    for (const btnFecha of document.querySelectorAll('[data-fecha-rapida]')) {
+      btnFecha.addEventListener('click', () => {
+        const val = btnFecha.dataset.fechaRapida;
+        edFecha.value = val === 'clear' ? '' : sumarDiasISO(Number(val));
+      });
+    }
+    modalGtdCerrar.addEventListener('click', cerrarModalGTD);
+    edBtnCancelar.addEventListener('click', cerrarModalGTD);
+    edBtnGuardar.addEventListener('click', () => guardarModalGTD(false));
+    edBtnSiguiente.addEventListener('click', () => guardarModalGTD(true));
+    edBtnBorrar.addEventListener('click', async () => {
+      if (notaModalId === null) return;
+      const id = notaModalId;
+      const eraModoBandeja = modoProcesarBandeja;
+      const borrada = await borrarNota(id);
+      if (!borrada) return;
+      if (eraModoBandeja) {
+        const nextRows = ejecutarConsulta("SELECT id FROM notas WHERE estado = 'inbox' ORDER BY id ASC LIMIT 1");
+        if (nextRows.length) { abrirModalGTD(Number(nextRows[0].id), true); return; }
+      }
+      cerrarModalGTD();
+    });
+    modalGtd.addEventListener('click', (e) => { if (e.target === modalGtd) cerrarModalGTD(); });
+
+    function abrirModalProyecto(p) {
+      proyectoModalId = Number(p.id);
+      proyEdNombre.value = p.nombre || '';
+      proyEdResultado.value = p.resultado || '';
+      proyEdEstado.value = p.estado || 'activo';
+      modalProyecto.classList.remove('oculto');
+    }
+    function cerrarModalProyecto() { modalProyecto.classList.add('oculto'); proyectoModalId = null; }
+    modalProyCerrar.addEventListener('click', cerrarModalProyecto);
+    proyEdCancelar.addEventListener('click', cerrarModalProyecto);
+    modalProyecto.addEventListener('click', (e) => { if (e.target === modalProyecto) cerrarModalProyecto(); });
+
+    proyEdGuardar.addEventListener('click', async () => {
+      if (!db || proyectoModalId === null) return;
+      const nombre = proyEdNombre.value.trim();
+      if (!nombre) { mostrarToast('El nombre no puede estar vacío.'); return; }
+      try {
+        db.run('UPDATE proyectos SET nombre = ?, resultado = ?, estado = ? WHERE id = ?', [nombre, proyEdResultado.value.trim(), proyEdEstado.value, proyectoModalId]);
+        await guardarDBEnIDB();
+        cerrarModalProyecto();
+        mostrarToast('Proyecto actualizado.');
+        renderizarTodo();
+      } catch {
+        mostrarToast('Ya existe otro proyecto con ese nombre.');
+      }
+    });
+
+    proyEdBorrar.addEventListener('click', async () => {
+      if (!db || proyectoModalId === null) return;
+      if (!confirm('¿Eliminar este proyecto? Sus notas y acciones se conservarán sin proyecto asignado.')) return;
+      try {
+        db.run('BEGIN');
+        db.run('UPDATE notas SET proyecto_id = NULL WHERE proyecto_id = ?', [proyectoModalId]);
+        db.run('DELETE FROM proyectos WHERE id = ?', [proyectoModalId]);
+        db.run('COMMIT');
+        await guardarDBEnIDB();
+        if (filtroProyecto === String(proyectoModalId)) { filtroProyecto = ''; filtroProyectoSel.value = ''; }
+        cerrarModalProyecto();
+        mostrarToast('Proyecto eliminado (acciones conservadas).');
+        renderizarTodo();
+      } catch {
+        try { db.run('ROLLBACK'); } catch {}
+        mostrarToast('No se pudo eliminar el proyecto.');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!modalGtd.classList.contains('oculto')) cerrarModalGTD();
+        if (!modalProyecto.classList.contains('oculto')) cerrarModalProyecto();
+      }
+    });
+
+    function descargarBlob(blob, nombre) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nombre;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    btnExportar.addEventListener('click', () => {
+      if (!db) return;
+      descargarBlob(new Blob([db.export()], { type: 'application/x-sqlite3' }), `gtd-voz-${hoyISO()}.sqlite`);
+      mostrarToast('Archivo .sqlite exportado.');
+    });
+
+    btnExportarMd.addEventListener('click', () => {
+      if (!db) return;
+      const lineas = [`# Respaldo GTD (${hoyISO()})`, ''];
+      for (const [estadoKey, info] of Object.entries(ESTADOS_GTD)) {
+        const filas = ejecutarConsulta(`
+          SELECT n.*, p.nombre AS proyecto_nombre
+          FROM notas n
+          LEFT JOIN proyectos p ON p.id = n.proyecto_id
+          WHERE n.estado = ?
+          ORDER BY n.id DESC
+        `, [estadoKey]);
+        if (!filas.length) continue;
+        lineas.push(`## ${info.label} (${filas.length})`);
+        for (const r of filas) {
+          const check = estadoKey === 'done' ? 'x' : ' ';
+          const head = (r.titulo || r.contenido).replace(/\r?\n/g, ' ');
+          const tags = [
+            r.contexto,
+            r.proyecto_nombre ? `[${r.proyecto_nombre}]` : '',
+            r.delegado_a ? `(espera: ${r.delegado_a})` : '',
+            r.fecha_vencimiento ? `(fecha: ${r.fecha_vencimiento})` : '',
+            r.duracion_min ? `(${r.duracion_min}m)` : ''
+          ].filter(Boolean).join(' ');
+          lineas.push(`- [${check}] ${head}${tags ? ' ' + tags : ''}`);
+          if (r.titulo && r.contenido && r.contenido !== r.titulo) {
+            lineas.push(`  > ${r.contenido.replace(/\r?\n/g, ' ')}`);
+          }
+        }
+        lineas.push('');
+      }
+      descargarBlob(new Blob([lineas.join('\n')], { type: 'text/markdown;charset=utf-8' }), `gtd-voz-${hoyISO()}.md`);
+      mostrarToast('Resumen Markdown exportado.');
+    });
+
+    inputImportar.addEventListener('change', async (e) => {
+      const archivo = e.target.files?.[0];
+      if (!archivo || !SQL) return;
+      try {
+        const bytes = new Uint8Array(await archivo.arrayBuffer());
+        const nuevaDb = new SQL.Database(bytes);
+        try {
+          migrarEsquema(nuevaDb);
+          nuevaDb.exec('SELECT COUNT(*) FROM notas');
+        } catch (err) {
+          nuevaDb.close();
+          throw err;
+        }
+        if (db) db.close();
+        db = nuevaDb;
+        await guardarDBEnIDB();
+        filtroContexto = ''; filtroProyecto = ''; filtroTiempo = ''; filtroEnergia = ''; filtroSoloVencidas = false;
+        renderizarTodo();
+        mostrarToast('Base .sqlite importada y actualizada a GTD.');
+      } catch {
+        mostrarToast('El archivo no parece ser una base SQLite válida.');
+      } finally {
+        inputImportar.value = '';
+      }
+    });
+
+    function sincronizarPreferenciaVoz() {
+      if (!db || !recognition) return;
+      const porFrases = obtenerMeta('voz_por_frases', '0') === '1';
+      chkPorFrases.checked = porFrases;
+      recognition.continuous = !porFrases;
+    }
+
+    chkPorFrases.addEventListener('change', async () => {
+      if (recognition) recognition.continuous = !chkPorFrases.checked;
+      if (db) {
+        guardarMeta('voz_por_frases', chkPorFrases.checked ? '1' : '0');
+        await guardarDBEnIDB().catch(() => {});
+      }
+    });
+
+    if (!SpeechRecognition) {
+      btnDictar.disabled = true;
+      estadoVoz.textContent = 'Tu navegador no soporta dictado web directo. Puedes usar el micrófono del teclado del móvil.';
+    } else {
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        dictando = true;
+        escuchandoActivo = true;
+        const actual = capturaTexto.value.trim();
+        textoBase = actual ? actual + ' ' : '';
+        btnDictar.classList.add('grabando');
+        btnDictar.textContent = 'Detener dictado';
+        estadoVoz.textContent = 'Escuchando... habla ahora.';
+      };
+
+      recognition.onresult = (event) => {
+        if (!escuchandoActivo) return;
+        const finales = [];
+        let intermedios = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i];
+          const txt = (res[0]?.transcript || '').trim();
+          if (!txt) continue;
+          if (res.isFinal) {
+            if (finales[finales.length - 1] !== txt) finales.push(txt);
+          } else {
+            intermedios += (intermedios ? ' ' : '') + txt;
+          }
+        }
+        capturaTexto.value = [textoBase.trim(), finales.join(' '), intermedios].filter(Boolean).join(' ');
+        capturaTexto.scrollTop = capturaTexto.scrollHeight;
+      };
+
+      recognition.onerror = (event) => {
+        const mensajes = {
+          'not-allowed': 'Permiso de micrófono denegado o bloqueado (comprueba HTTPS y ajustes del navegador).',
+          'service-not-allowed': 'Servicio de voz bloqueado en este navegador o contexto.',
+          'no-speech': 'No se detectó voz.',
+          'audio-capture': 'No hay micrófono disponible.',
+          'network': 'Error de red: el dictado suele necesitar conexión a internet.'
+        };
+        if (event.error !== 'aborted') {
+          estadoVoz.textContent = mensajes[event.error] || `Error de dictado: ${event.error}`;
+        }
+      };
+
+      recognition.onend = () => {
+        dictando = false;
+        escuchandoActivo = false;
+        btnDictar.classList.remove('grabando');
+        btnDictar.textContent = 'Dictar por voz';
+        if (estadoVoz.textContent === 'Escuchando... habla ahora.') estadoVoz.textContent = 'Dictado detenido.';
+      };
+
+      idiomaSelect.addEventListener('change', () => { recognition.lang = idiomaSelect.value; });
+      btnDictar.addEventListener('click', () => {
+        if (dictando) {
+          recognition.stop();
+        } else {
+          try {
+            recognition.lang = idiomaSelect.value;
+            recognition.start();
+          } catch {
+            estadoVoz.textContent = 'No se pudo iniciar el micrófono. Espera un segundo e inténtalo de nuevo.';
+          }
+        }
+      });
+    }
+
+    actualizarDestinoCaptura();
+    iniciarSQLite();
+  </script>
+</body>
+</html>
